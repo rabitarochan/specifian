@@ -28,7 +28,8 @@ import {
   deleteSpec,
   SpecOpsError,
 } from './specOps.js';
-import { validateSpecs, loadCategorySchema } from './validate.js';
+import { validateSpecs } from './validate.js';
+import { loadCategorySchema } from './schema.js';
 import { loadGuide, hasGuide } from './guide.js';
 import { runGenerator, listGenerators } from './generate.js';
 import {
@@ -366,7 +367,8 @@ export async function startMcpServer(specsDir: string): Promise<void> {
     {
       description:
         'Rename a spec file and rewrite all wiki links [[from]] / [[from|label]] across every spec ' +
-        'to [[to]] (links inside code fences and inline code are not changed). ' +
+        'to [[to]] (links inside code fences and inline code are not changed), as well as ' +
+        'front-matter fields that _schema.json declares as references (x-ref). ' +
         'Both from and to are spec IDs in "category:slug" format. ' +
         "The target category directory must already exist. " +
         'Index (slug "_") and template (slug "_template") specs cannot be renamed. ' +
@@ -417,7 +419,7 @@ export async function startMcpServer(specsDir: string): Promise<void> {
     'get_refs',
     {
       description:
-        'Return the list of spec IDs ({ refs }) that reference the given ID via wiki links. ' +
+        'Return the list of spec IDs ({ refs }) that reference the given ID via wiki links or front-matter references (x-ref). ' +
         'id is in "category:slug" format. Useful for checking back-links or assessing the impact of deletion.',
       inputSchema: {
         id: z.string().describe('Spec ID to look up back-references for, in "category:slug" format'),
@@ -507,8 +509,9 @@ export async function startMcpServer(specsDir: string): Promise<void> {
     'validate',
     {
       description:
-        'For categories that have _schema.json, validate front-matter of all specs with JSON Schema (ajv) ' +
-        'and return a violation list (ValidationReport { issues }). Empty issues means full conformance.',
+        'Check every spec and return ValidationReport { issues }. Errors: YAML/MDX that cannot be parsed, ' +
+        '_schema.json violations, and links or references to specs that do not exist. ' +
+        'Warnings (severity "warning", rule "coverage"): gaps such as a spec nothing refers to.',
       inputSchema: {},
     },
     async () => {
@@ -527,7 +530,7 @@ export async function startMcpServer(specsDir: string): Promise<void> {
     {
       description:
         'Validate the full MDX text without saving and return issues (LintIssue[]). ' +
-        'Checks: YAML parse / MDX syntax / wiki link resolution / (when category is given) schema validation. ' +
+        'Checks: YAML parse / MDX syntax / wiki link resolution / (when category is given) schema validation and references. ' +
         'content is the full MDX text including front-matter. Passing category/slug also enables schema validation. ' +
         'Use this for pre-save validation.',
       inputSchema: {

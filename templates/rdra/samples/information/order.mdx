@@ -1,0 +1,24 @@
+---
+title: 注文
+description: 顧客からの 1 回の依頼（見本）
+context: 受注
+codeName: order
+attributes: [注文番号, 注文日, 金額]
+related: [customer]
+states: [order-status]
+status: 仮
+---
+
+# {title}
+
+<Lead data={data} />
+
+<Facts data={data} />
+
+## 言葉の意味
+
+1 回の依頼につき 1 つ。キャンセルしても残る。
+
+## 使われるところ
+
+<Backlinks id={`${category}:${slug}`} />

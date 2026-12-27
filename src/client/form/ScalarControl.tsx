@@ -7,6 +7,7 @@
  */
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { useSpecs } from '../components/SpecsProvider';
 import type { JsonSchema } from './schemaTypes';
 import { primaryType } from './schemaTypes';
 
@@ -34,6 +35,12 @@ const cellInputClass =
   'focus:outline-none focus:bg-background focus:border-ring focus:ring-2 focus:ring-[#eef2ff] ' +
   'cursor-default';
 
+const selectClass = cn(
+  'flex h-9 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm transition-colors',
+  'focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25',
+  'disabled:cursor-not-allowed disabled:opacity-50',
+);
+
 export function ScalarControl({
   schema,
   value,
@@ -43,6 +50,34 @@ export function ScalarControl({
   ariaLabel,
 }: Props) {
   const t = primaryType(schema);
+  const { specs } = useSpecs();
+
+  // reference to another spec → select of the specs in that category
+  const refCategory = schema['x-ref'];
+  if (refCategory && !refCategory.startsWith('#/')) {
+    const current = typeof value === 'string' ? value : '';
+    const options = specs
+      .filter((s) => s.category === refCategory && !s.isIndex && s.slug !== '_template')
+      .sort((a, b) => a.title.localeCompare(b.title));
+    return (
+      <select
+        className={compact ? cn(cellInputClass, 'cursor-pointer') : selectClass}
+        value={current}
+        aria-label={ariaLabel}
+        onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
+      >
+        {(allowEmpty || current === '') && <option value="">—</option>}
+        {current !== '' && !options.some((s) => s.slug === current) && (
+          <option value={current}>{current}</option>
+        )}
+        {options.map((s) => (
+          <option key={s.id} value={s.slug}>
+            {s.title}
+          </option>
+        ))}
+      </select>
+    );
+  }
 
   // enum → select
   if (Array.isArray(schema.enum) && schema.enum.length > 0) {
@@ -50,13 +85,7 @@ export function ScalarControl({
     return (
       <select
         className={
-          compact
-            ? cn(cellInputClass, 'cursor-pointer')
-            : cn(
-                'flex h-9 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm transition-colors',
-                'focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25',
-                'disabled:cursor-not-allowed disabled:opacity-50',
-              )
+          compact ? cn(cellInputClass, 'cursor-pointer') : selectClass
         }
         value={current}
         aria-label={ariaLabel}

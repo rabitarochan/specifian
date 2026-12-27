@@ -1,0 +1,157 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "description": "ユースケース",
+  "required": [
+    "title",
+    "status"
+  ],
+  "additionalProperties": false,
+  "x-referenced-by": [
+    "bucs"
+  ],
+  "x-recommended": [
+    "information"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "title": "名前",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "title": "説明",
+      "description": "一文で"
+    },
+    "status": {
+      "type": "string",
+      "title": "確度",
+      "description": "人が確かめたら「確定」にする",
+      "enum": [
+        "仮",
+        "確定"
+      ]
+    },
+    "requirements": {
+      "type": "array",
+      "title": "応える要求",
+      "items": {
+        "type": "string",
+        "title": "要求",
+        "x-ref": "requirements"
+      }
+    },
+    "screens": {
+      "type": "array",
+      "title": "画面",
+      "description": "人が使うとき",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "actor"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "画面",
+            "minLength": 1
+          },
+          "actor": {
+            "type": "string",
+            "title": "使う人",
+            "x-ref": "actors"
+          }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "title": "イベント",
+      "description": "外部システムとやり取りするとき",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "externalSystem"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "イベント",
+            "minLength": 1
+          },
+          "externalSystem": {
+            "type": "string",
+            "title": "外部システム",
+            "x-ref": "external-systems"
+          }
+        }
+      }
+    },
+    "timers": {
+      "type": "array",
+      "title": "タイマー",
+      "description": "決まった時刻に動くとき",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "タイマー",
+            "description": "例：毎月 25 日",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "information": {
+      "type": "array",
+      "title": "扱う情報",
+      "items": {
+        "type": "object",
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "情報",
+            "x-ref": "information"
+          },
+          "access": {
+            "type": "array",
+            "title": "操作",
+            "items": {
+              "type": "string",
+              "title": "操作",
+              "enum": [
+                "作成",
+                "参照",
+                "更新",
+                "削除"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "conditions": {
+      "type": "array",
+      "title": "従う条件",
+      "items": {
+        "type": "string",
+        "title": "条件",
+        "x-ref": "conditions"
+      }
+    }
+  }
+}

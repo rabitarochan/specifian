@@ -40,12 +40,12 @@ All spec IDs use the `"category:slug"` format (the index is `tables:_`). `conten
 | `read_spec` | `{ id }` → `{ meta, content }`. Returns an error if the spec does not exist. |
 | `write_spec` | Overwrites an existing spec with `{ id, content }` and returns `{ meta, issues }`. |
 | `create_spec` | Creates a new spec with `{ category, slug, title? }`. Copies `_template.mdx` if present. |
-| `rename_spec` | Renames a spec with `{ from, to }` and rewrites all wiki links. Returns `{ meta, rewrittenFiles }`. |
+| `rename_spec` | Renames a spec with `{ from, to }` and rewrites all wiki links and front-matter references. Returns `{ meta, rewrittenFiles }`. |
 | `delete_spec` | Deletes a spec with `{ id }`. Returns `{ ok, brokenRefs }` to report broken references. |
 | `get_refs` | `{ id }` → `{ refs }`. Returns a list of spec IDs that reference the given ID. |
 | `search` | `{ query, limit? }` → `SearchResult[]`. Full-text search. |
 | `get_data` | `{ category? }` → front-matter data map. |
-| `validate` | Validates front-matter against `_schema.json` and returns a `ValidationReport`. |
+| `validate` | Checks syntax, schemas, links, references and gaps, and returns a `ValidationReport`. |
 | `lint` | Validates `{ content, category?, slug? }` without saving and returns `{ issues }`. |
 | `list_generators` | Returns a list of available code-generation template names (`string[]`). |
 | `generate` | Generates code with `{ generator, specId?, out? }` and returns `{ files }`. |

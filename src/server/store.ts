@@ -3,6 +3,8 @@ import type { Dirent } from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
 import { WIKILINK_PATTERN, type SpecMeta } from '../shared/types.js';
+import { collectRefs, isLocalRef, refSpecId } from '../shared/schemaRefs.js';
+import { loadCategorySchema } from './schema.js';
 
 function normalizePath(p: string): string {
   return p.split(path.sep).join('/');
@@ -39,7 +41,8 @@ function buildSpecMeta(
   absolutePath: string,
   rawContent: string,
 ): SpecMeta {
-  const parsed = matter(rawContent);
+  // Passing options skips gray-matter's cache, which hides a parse failure the second time
+  const parsed = matter(rawContent, {});
   const relPath = normalizePath(path.relative(specsDir, absolutePath));
   // relPath like "tables/users.mdx" or "users.mdx"
   const parts = relPath.split('/');
@@ -67,10 +70,24 @@ function buildSpecMeta(
   };
 }
 
+/** Add the targets of the front-matter's `x-ref` fields to spec.links. */
+function addSchemaLinks(spec: SpecMeta, schema: Record<string, unknown> | null): void {
+  if (!schema || spec.isIndex || spec.slug === '_template') return;
+  const links = new Set(spec.links);
+  for (const ref of collectRefs(schema, spec.data)) {
+    if (!isLocalRef(ref)) links.add(refSpecId(ref));
+  }
+  spec.links = [...links];
+}
+
+/** Called with the "/"-separated path of a spec file that could not be read or parsed. */
+type UnreadableHandler = (relPath: string) => void;
+
 async function scanDir(
   specsDir: string,
   dir: string,
   results: SpecMeta[],
+  onUnreadable?: UnreadableHandler,
 ): Promise<void> {
   let entries: Dirent[];
   try {
@@ -90,7 +107,7 @@ async function scanDir(
       if (dir === specsDir && (entry.name === '_generators' || entry.name === '_components')) {
         continue;
       }
-      await scanDir(specsDir, fullPath, results);
+      await scanDir(specsDir, fullPath, results, onUnreadable);
     } else if (
       entry.isFile() &&
       /\.mdx?$/.test(entry.name) &&
@@ -102,14 +119,28 @@ async function scanDir(
         results.push(buildSpecMeta(specsDir, fullPath, content));
       } catch {
         // Skip unreadable files
+        onUnreadable?.(normalizePath(path.relative(specsDir, fullPath)));
       }
     }
   }
 }
 
-export async function loadSpecs(specsDir: string): Promise<SpecMeta[]> {
+export async function loadSpecs(
+  specsDir: string,
+  onUnreadable?: UnreadableHandler,
+): Promise<SpecMeta[]> {
   const results: SpecMeta[] = [];
-  await scanDir(specsDir, specsDir, results);
+  await scanDir(specsDir, specsDir, results, onUnreadable);
+
+  const categories = [...new Set(results.map((s) => s.category))];
+  const schemas = new Map(
+    await Promise.all(
+      categories.map(
+        async (c) => [c, (await loadCategorySchema(specsDir, c)).schema] as const,
+      ),
+    ),
+  );
+  for (const spec of results) addSchemaLinks(spec, schemas.get(spec.category) ?? null);
   return results;
 }
 
@@ -120,6 +151,7 @@ export async function loadSpec(
   try {
     const content = await fs.readFile(absolutePath, 'utf-8');
     const meta = buildSpecMeta(specsDir, absolutePath, content);
+    addSchemaLinks(meta, (await loadCategorySchema(specsDir, meta.category)).schema);
     return { meta, content };
   } catch {
     return null;

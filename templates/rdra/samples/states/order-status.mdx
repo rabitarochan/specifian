@@ -1,0 +1,29 @@
+---
+title: 注文の状態
+description: 注文が出荷されたか、取り消されたか（見本）
+context: 受注
+codeName: status
+states:
+  - { name: 未出荷, description: 受け付けたが、まだ送っていない }
+  - { name: 出荷済み, description: 送った }
+  - { name: キャンセル, description: 送る前に取り消した }
+transitions:
+  - { to: 未出荷, trigger: 注文を受け付けた }
+  - { from: 未出荷, to: 出荷済み, trigger: 商品を送った }
+  - { from: 未出荷, to: キャンセル, trigger: 取り消しを受けた }
+status: 仮
+---
+
+# {title}
+
+<Lead data={data} />
+
+<StateDiagram data={data} />
+
+## 補足
+
+この見本には、状態を変えるユースケースがまだ無い。足したら、`trigger` を `usecase` に置き換える。
+
+## 使われるところ
+
+<Backlinks id={`${category}:${slug}`} />

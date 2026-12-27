@@ -2,76 +2,102 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import Ajv from 'ajv';
 import { loadSpecs } from './store.js';
-import type { ValidationIssue, ValidationReport } from '../shared/types.js';
+import { loadCategorySchema } from './schema.js';
+import { checkMdx, parseFrontMatter } from './syntax.js';
+import {
+  collectRefs,
+  isLocalRef,
+  localRefValues,
+  refPointer,
+  refSpecId,
+  stringListKeyword,
+} from '../shared/schemaRefs.js';
+import type { LintIssue, ValidationIssue, ValidationReport } from '../shared/types.js';
 
-/** Return value of loadCategorySchema. */
-export interface CategorySchemaResult {
-  /** Parsed schema object on success; null when _schema.json does not exist. */
-  schema: Record<string, unknown> | null;
-  /**
-   * Error message when the file cannot be read or JSON parsing fails.
-   * When schema is null and error is undefined it means ENOENT (file absent).
-   */
-  error?: string;
-}
-
-/**
- * Shared helper that reads specsDir/<category>/_schema.json.
- * - When category is '' it reads _schema.json directly under specsDir.
- * - File absent (ENOENT) → { schema: null }
- * - Read or JSON parse failure → { schema: null, error: <message> }
- */
-export async function loadCategorySchema(
-  specsDir: string,
-  category: string,
-): Promise<CategorySchemaResult> {
-  const segments = category === '' ? [] : category.split('/');
-  const schemaPath = path.join(specsDir, ...segments, '_schema.json');
-
-  let schemaText: string;
-  try {
-    schemaText = await fs.readFile(schemaPath, 'utf-8');
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT') {
-      return { schema: null };
+/** Problems with the `x-ref` fields of one spec's front-matter. */
+export function refIssues(
+  schema: Record<string, unknown>,
+  data: Record<string, unknown>,
+  knownIds: ReadonlySet<string>,
+): { path: string; message: string }[] {
+  const found: { path: string; message: string }[] = [];
+  for (const ref of collectRefs(schema, data)) {
+    if (isLocalRef(ref)) {
+      if (!localRefValues(data, ref.target).includes(ref.value)) {
+        found.push({
+          path: refPointer(ref),
+          message: `Unknown value '${ref.value}': not found in ${ref.target.slice(1)} of this spec`,
+        });
+      }
+    } else if (!knownIds.has(refSpecId(ref))) {
+      found.push({
+        path: refPointer(ref),
+        message: `Reference to a spec that does not exist: ${refSpecId(ref)}`,
+      });
     }
-    return {
-      schema: null,
-      error: `Failed to read _schema.json: ${String(err)}`,
-    };
   }
+  return found;
+}
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(schemaText);
-  } catch (err) {
-    return {
-      schema: null,
-      error: `Failed to parse _schema.json as JSON: ${String(err)}`,
-    };
+function isEmptyValue(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    value === '' ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+/** MDX check results by file content — the web UI re-validates everything on each change. */
+const mdxCache = new Map<string, LintIssue[]>();
+
+async function checkMdxCached(content: string): Promise<LintIssue[]> {
+  let result = mdxCache.get(content);
+  if (!result) {
+    if (mdxCache.size > 2000) mdxCache.clear();
+    result = await checkMdx(content);
+    mdxCache.set(content, result);
   }
-
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return {
-      schema: null,
-      error: '_schema.json must be a JSON object',
-    };
-  }
-
-  return { schema: parsed as Record<string, unknown> };
+  return result;
 }
 
 /**
- * Validate front-matter data of all normal specs (excluding _ and _template)
- * against _schema.json files found in each category directory.
- * Schemas only apply to specs in the exact matching category (no subcategory inheritance).
+ * Validate every spec (excluding _template):
+ * - the file can be parsed (YAML and MDX) and its wiki links resolve
+ * - front-matter conforms to the category's _schema.json, and its `x-ref` fields resolve
+ * - warnings: `x-referenced-by` / `x-recommended` in the schema are satisfied
+ * Schemas only apply to normal specs (not _) in the exact matching category
+ * (no subcategory inheritance).
  */
 export async function validateSpecs(specsDir: string): Promise<ValidationReport> {
   const issues: ValidationIssue[] = [];
 
   // Load all specs
-  const allSpecs = await loadSpecs(specsDir);
+  const unreadable: string[] = [];
+  const unreadableIds: string[] = [];
+  const allSpecs = await loadSpecs(specsDir, (relPath) => unreadable.push(relPath));
+
+  // Files left out of allSpecs — without this they would silently disappear
+  for (const relPath of unreadable) {
+    const parts = relPath.replace(/\.mdx?$/, '').split('/');
+    const slug = parts.pop() ?? '';
+    let message = 'The file could not be read';
+    try {
+      const content = await fs.readFile(path.join(specsDir, ...relPath.split('/')), 'utf-8');
+      message = parseFrontMatter(content).issues[0]?.message ?? message;
+    } catch {
+      // Keep the generic message
+    }
+    const specId = parts.length > 0 ? `${parts.join('/')}:${slug}` : slug;
+    unreadableIds.push(specId);
+    issues.push({
+      specId,
+      path: '/',
+      message,
+      severity: 'error',
+      rule: 'yaml',
+    });
+  }
 
   // Find all unique categories that have a _schema.json
   const categoriesWithSchema = new Set<string>();
@@ -93,6 +119,7 @@ export async function validateSpecs(specsDir: string): Promise<ValidationReport>
   // Compile schemas and validate
   const ajv = new Ajv({ allErrors: true, strict: false });
   const compiledSchemas = new Map<string, ReturnType<Ajv['compile']> | null>();
+  const schemas = new Map<string, Record<string, unknown>>();
 
   for (const category of categoriesWithSchema) {
     const schemaSpecId = `${category}:_schema`;
@@ -104,6 +131,8 @@ export async function validateSpecs(specsDir: string): Promise<ValidationReport>
         specId: schemaSpecId,
         path: '/',
         message: result.error,
+        severity: 'error',
+        rule: 'schema',
       });
       compiledSchemas.set(category, null);
       continue;
@@ -115,6 +144,7 @@ export async function validateSpecs(specsDir: string): Promise<ValidationReport>
       continue;
     }
 
+    schemas.set(category, result.schema);
     try {
       const validate = ajv.compile(result.schema);
       compiledSchemas.set(category, validate);
@@ -123,6 +153,8 @@ export async function validateSpecs(specsDir: string): Promise<ValidationReport>
         specId: schemaSpecId,
         path: '/',
         message: `Failed to compile _schema.json as a schema: ${String(err)}`,
+        severity: 'error',
+        rule: 'schema',
       });
       compiledSchemas.set(category, null);
     }
@@ -162,7 +194,67 @@ export async function validateSpecs(specsDir: string): Promise<ValidationReport>
           specId: spec.id,
           path: instancePath,
           message,
+          severity: 'error',
+          rule: 'schema',
         });
+      }
+    }
+  }
+
+  // Files, links and references
+  const specs = allSpecs.filter((s) => s.slug !== '_template');
+  const knownIds = new Set([...specs.map((s) => s.id), ...unreadableIds]);
+  // Categories by the specs they point to: id -> categories that refer to it
+  const referencedFrom = new Map<string, Set<string>>();
+  for (const spec of specs) {
+    if (spec.isIndex) continue;
+    for (const target of spec.links) {
+      if (target === spec.id) continue;
+      const from = referencedFrom.get(target) ?? new Set<string>();
+      from.add(spec.category);
+      referencedFrom.set(target, from);
+    }
+  }
+
+  for (const spec of specs) {
+    const add = (
+      issue: Pick<ValidationIssue, 'path' | 'message' | 'rule'>,
+      severity: ValidationIssue['severity'] = 'error',
+    ): void => {
+      issues.push({ specId: spec.id, severity, ...issue });
+    };
+
+    const content = await fs.readFile(path.join(specsDir, ...spec.path.split('/')), 'utf-8');
+    for (const issue of await checkMdxCached(content)) {
+      const line = issue.line !== undefined ? ` (line ${issue.line})` : '';
+      add({ path: '/', message: `${issue.message}${line}`, rule: 'mdx' });
+    }
+
+    const schema = spec.isIndex ? undefined : schemas.get(spec.category);
+    const refTargets = new Set<string>();
+    if (schema) {
+      for (const ref of collectRefs(schema, spec.data)) refTargets.add(refSpecId(ref));
+      for (const issue of refIssues(schema, spec.data, knownIds)) {
+        add({ ...issue, rule: 'reference' });
+      }
+    }
+    for (const target of spec.links) {
+      if (knownIds.has(target) || refTargets.has(target)) continue;
+      add({ path: '/', message: `Unresolved wiki link: [[${target}]]`, rule: 'wikilink' });
+    }
+    if (!schema) continue;
+
+    const expected = stringListKeyword(schema, 'x-referenced-by');
+    const actual = referencedFrom.get(spec.id);
+    if (expected.length > 0 && !expected.some((c) => actual?.has(c))) {
+      add(
+        { path: '/', message: `Not referenced from: ${expected.join(', ')}`, rule: 'coverage' },
+        'warning',
+      );
+    }
+    for (const key of stringListKeyword(schema, 'x-recommended')) {
+      if (isEmptyValue(spec.data[key])) {
+        add({ path: `/${key}`, message: `'${key}' is empty`, rule: 'coverage' }, 'warning');
       }
     }
   }

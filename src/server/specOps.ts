@@ -6,7 +6,10 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { isScalar, parseDocument } from 'yaml';
 import { loadSpecs, guardPath } from './store.js';
+import { loadCategorySchema } from './schema.js';
+import { collectRefs, isLocalRef, refSpecId } from '../shared/schemaRefs.js';
 import { parseSpecId, toSpecId, WIKILINK_PATTERN, type SpecMeta } from '../shared/types.js';
 
 // ─── Error class ──────────────────────────────────────────────────────────────
@@ -118,10 +121,49 @@ function rewriteLinks(src: string, from: string, to: string): string {
   return result;
 }
 
+/**
+ * Rewrite `x-ref` values that point to `from`. Only the values themselves are replaced
+ * in the text, so YAML comments and formatting are preserved.
+ */
+function rewriteSchemaRefs(
+  src: string,
+  schema: Record<string, unknown>,
+  from: string,
+  to: string,
+): string {
+  const block = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(src);
+  if (!block) return src;
+  const yaml = block[1]!;
+  const offset = src.indexOf('\n') + 1;
+  const doc = parseDocument(yaml);
+  if (doc.errors.length > 0) return src;
+
+  const edits: { start: number; end: number; text: string }[] = [];
+  for (const ref of collectRefs(schema, doc.toJS())) {
+    if (isLocalRef(ref) || refSpecId(ref) !== from) continue;
+    const node = doc.getIn(ref.path, true);
+    if (!isScalar(node) || !node.range) continue;
+    // Keep the short form (slug only) while the target stays in the declared category
+    const short = to.startsWith(`${ref.target}:`) ? to.slice(ref.target.length + 1) : to;
+    const value = ref.value.includes(':') ? to : short;
+    edits.push({
+      start: offset + node.range[0],
+      end: offset + node.range[1],
+      text: /^[A-Za-z][\w-]*$/.test(value) ? value : JSON.stringify(value),
+    });
+  }
+
+  let result = src;
+  for (const e of edits.sort((a, b) => b.start - a.start)) {
+    result = result.slice(0, e.start) + e.text + result.slice(e.end);
+  }
+  return result;
+}
+
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /**
- * findRefs — Return a sorted list of spec IDs that reference id via wiki links.
+ * findRefs — Return a sorted list of spec IDs that reference id via wiki links or `x-ref` fields.
  * The id itself is excluded.
  */
 export async function findRefs(specsDir: string, id: string): Promise<string[]> {
@@ -134,7 +176,7 @@ export async function findRefs(specsDir: string, id: string): Promise<string[]> 
 }
 
 /**
- * renameSpec — Rename a spec file and rewrite all wiki links across every spec.
+ * renameSpec — Rename a spec file and rewrite all wiki links and `x-ref` fields across every spec.
  *
  * Validation:
  *   - Both from and to must be valid IDs per parseSpecId, or 400
@@ -148,7 +190,7 @@ export async function findRefs(specsDir: string, id: string): Promise<string[]> 
  *   - Wiki links inside fenced code blocks or inline code are not changed
  *   - File line endings are not normalised
  *
- * @returns The new SpecMeta and a sorted list of spec IDs whose wiki links were rewritten.
+ * @returns The new SpecMeta and a sorted list of spec IDs whose links were rewritten.
  */
 export async function renameSpec(
   specsDir: string,
@@ -220,7 +262,9 @@ export async function renameSpec(
         return;
       }
 
-      const rewritten = rewriteLinks(content, from, to);
+      let rewritten = rewriteLinks(content, from, to);
+      const { schema } = await loadCategorySchema(specsDir, spec.category);
+      if (schema) rewritten = rewriteSchemaRefs(rewritten, schema, from, to);
       if (rewritten === content) return;
 
       await fs.writeFile(filePath, rewritten, 'utf-8');

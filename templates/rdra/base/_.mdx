@@ -1,0 +1,34 @@
+---
+title: 要件定義（RDRA）
+description: 要求から業務、ユースケース、情報、決まりまでをつなげて見る
+---
+
+# {title}
+
+誰が、どの業務で、システムの何を使い、どの情報がどう変わるかを、つながりとして書く。
+書き方は右上の Guide と、各カテゴリーの Guide にある。
+
+## システムの使われ方
+
+<SystemContext />
+
+<BusinessMap />
+
+## まだ仮のもの
+
+人が確かめたら、`status` を「確定」に変える。
+
+<Drafts />
+
+## 抜けと誤り
+
+`specifian validate` と同じ検査の結果。
+
+<Gaps />
+
+## 4 つの層
+
+- **システム価値**（誰のためのものか、何を求められているか）：<SpecLink to="requirements:_">要求</SpecLink>、<SpecLink to="actors:_">アクター</SpecLink>、<SpecLink to="external-systems:_">外部システム</SpecLink>
+- **システム外部環境**（どんな仕事の中で使われるか）：<SpecLink to="business:_">業務</SpecLink>、<SpecLink to="bucs:_">BUC</SpecLink>
+- **システム境界**（人や外部システムと、どこで接するか）：<SpecLink to="usecases:_">ユースケース</SpecLink>。画面、イベント、タイマーもここに書く
+- **システム**（何を覚え、どんな決まりで動くか）：<SpecLink to="information:_">情報</SpecLink>、<SpecLink to="states:_">状態</SpecLink>、<SpecLink to="conditions:_">条件</SpecLink>、<SpecLink to="variations:_">バリエーション</SpecLink>

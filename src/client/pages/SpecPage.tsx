@@ -258,7 +258,7 @@ export function SpecPage({ category, slug, specId }: Props) {
       {issues.length > 0 && (
         <div className={validationBannerClass} role="alert">
           <strong className="mb-1 block">
-            Schema violations ({issues.length})
+            Issues ({issues.length})
           </strong>
           <ul className={validationListClass}>
             {issues.map((issue, i) => (

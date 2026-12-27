@@ -23,8 +23,9 @@ program
   .description('Start the spec server')
   .option('--dir <specsDir>', 'Specs directory', './.specs')
   .option('--port <port>', 'Port number', '4400')
+  .option('--host <host>', 'Address to listen on (0.0.0.0 for all interfaces; there is no authentication)', '127.0.0.1')
   .option('--open', 'Open browser automatically', false)
-  .action(async (opts: { dir: string; port: string; open: boolean }) => {
+  .action(async (opts: { dir: string; port: string; host: string; open: boolean }) => {
     const specsDir = path.resolve(opts.dir);
     const port = parseInt(opts.port, 10);
 
@@ -41,7 +42,7 @@ program
     console.log(`🚀 Starting server... http://localhost:${port}\n`);
 
     try {
-      await startServer({ specsDir, port });
+      await startServer({ specsDir, port, host: opts.host });
       console.log(`✅ Server started: http://localhost:${port}`);
 
       if (opts.open) {
@@ -57,13 +58,15 @@ program
 // init command
 program
   .command('init')
-  .description('Initialize with example specs')
+  .description('Initialize a specs directory from a template')
   .option('--dir <specsDir>', 'Target directory', './.specs')
-  .action(async (opts: { dir: string }) => {
+  .option('--template <name>', 'Template: default (example specs) or rdra (requirements in Japanese)', 'default')
+  .option('--no-samples', 'Leave out the sample specs (templates other than default)')
+  .action(async (opts: { dir: string; template: string; samples: boolean }) => {
     const targetDir = path.resolve(opts.dir);
     console.log(`📂 Target directory: ${targetDir}`);
     try {
-      await initSpecs(targetDir);
+      await initSpecs(targetDir, { template: opts.template, samples: opts.samples });
       console.log(`✅ Initialized: ${targetDir}`);
       console.log('Start the server with:');
       console.log(`  specifian serve --dir ${opts.dir}`);
@@ -159,9 +162,10 @@ program
 // validate command
 program
   .command('validate')
-  .description('Validate front-matter against schemas')
+  .description('Check specs: syntax, schemas, links and references')
   .option('--dir <specsDir>', 'Specs directory', './.specs')
-  .action(async (opts: { dir: string }) => {
+  .option('--strict', 'Exit with 1 on warnings too', false)
+  .action(async (opts: { dir: string; strict: boolean }) => {
     const specsDir = path.resolve(opts.dir);
 
     if (!fs.existsSync(specsDir)) {
@@ -174,16 +178,18 @@ program
     try {
       const report = await validateSpecs(specsDir);
 
-      if (report.issues.length === 0) {
-        console.log('✅ All front-matter conforms to the schemas');
-        process.exit(0);
-      } else {
-        console.error(`❌ Found ${report.issues.length} schema violation(s):`);
-        for (const issue of report.issues) {
-          console.error(`  ${issue.specId} ${issue.path}: ${issue.message}`);
-        }
-        process.exit(1);
+      const errors = report.issues.filter((i) => i.severity === 'error');
+      const warnings = report.issues.filter((i) => i.severity === 'warning');
+      if (errors.length > 0) {
+        console.error(`❌ Found ${errors.length} error(s):`);
+        for (const i of errors) console.error(`  ${i.specId} ${i.path}: ${i.message}`);
       }
+      if (warnings.length > 0) {
+        console.error(`⚠️  Found ${warnings.length} warning(s):`);
+        for (const i of warnings) console.error(`  ${i.specId} ${i.path}: ${i.message}`);
+      }
+      if (errors.length === 0) console.log('✅ No errors');
+      process.exit(errors.length > 0 || (opts.strict && warnings.length > 0) ? 1 : 0);
     } catch (err) {
       console.error(
         'Validation failed:',
