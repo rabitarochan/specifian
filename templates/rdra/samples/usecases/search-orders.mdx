@@ -1,0 +1,24 @@
+---
+title: 注文を検索する
+description: 顧客の名前か注文日から注文を探し、状況を確かめる（見本）
+requirements: [find-order]
+screens:
+  - { name: 注文検索, actor: operator }
+information:
+  - { ref: order, access: [参照] }
+  - { ref: customer, access: [参照] }
+conditions: [search-range]
+status: 仮
+---
+
+# {title}
+
+<Lead data={data} />
+
+<UsecaseDiagram title={title} data={data} />
+
+<UsecaseTransitions id={slug} />
+
+## 使われるところ
+
+<Backlinks id={`${category}:${slug}`} />

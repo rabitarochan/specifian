@@ -20,7 +20,8 @@ import { buildGraph } from './routes/graph.js';
 import { loadUserComponents } from './routes/components.js';
 import { scanExcalidraw } from './routes/drawings.js';
 import { loadGuide } from './guide.js';
-import { loadCategorySchema, validateSpecs } from './validate.js';
+import { validateSpecs } from './validate.js';
+import { loadCategorySchema } from './schema.js';
 import { buildSearchEntries } from './searchCore.js';
 import type {
   AllData,

@@ -19,7 +19,10 @@ export interface SpecMeta {
   description?: string;
   /** The entire front-matter */
   data: Record<string, unknown>;
-  /** Wiki link target IDs found in the body ("tables:users" form). Deduplicated */
+  /**
+   * IDs of the specs this one points to ("tables:users" form): wiki links in the body,
+   * then front-matter fields declared as references (`x-ref`) in _schema.json. Deduplicated
+   */
   links: string[];
   /** slug === "_" */
   isIndex: boolean;
@@ -135,15 +138,23 @@ export interface SearchResult {
   field: 'title' | 'description' | 'data' | 'body';
 }
 
-/** A single schema violation */
+/** A single problem found by validation */
 export interface ValidationIssue {
   specId: string;
-  /** Data path (e.g. "/table/columns/0/type") */
+  /** Data path (e.g. "/table/columns/0/type"); "/" when it concerns the whole file */
   path: string;
   message: string;
+  /** Errors make `specifian validate` exit with 1; warnings do so only with --strict */
+  severity: 'error' | 'warning';
+  /**
+   * yaml / mdx: the file cannot be parsed; schema: _schema.json violation;
+   * reference: `x-ref` field with an unknown target; wikilink: unresolved [[link]];
+   * coverage: `x-referenced-by` / `x-recommended` not satisfied
+   */
+  rule: 'yaml' | 'mdx' | 'schema' | 'reference' | 'wikilink' | 'coverage';
 }
 
-/** Response for GET /api/validation. Covers only categories that have a _schema.json */
+/** Response for GET /api/validation */
 export interface ValidationReport {
   issues: ValidationIssue[];
 }
@@ -173,7 +184,7 @@ export interface LintRequest {
 /** A single lint / save-time validation result */
 export interface LintIssue {
   severity: 'error' | 'warning';
-  rule: 'mdx' | 'yaml' | 'wikilink' | 'schema';
+  rule: 'mdx' | 'yaml' | 'wikilink' | 'schema' | 'reference';
   message: string;
   /** 1-based (only when known) */
   line?: number;
@@ -206,7 +217,7 @@ export interface RenameSpecResponse {
 
 /** Response for GET /api/refs?id=<specId> */
 export interface RefsResponse {
-  /** IDs of specs that reference id via a wiki link */
+  /** IDs of specs that reference id via a wiki link or an `x-ref` field */
   refs: string[];
 }
 

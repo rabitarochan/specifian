@@ -33,6 +33,8 @@ export interface JsonSchema {
   /** number */
   minimum?: number;
   maximum?: number;
+  /** string: refers to a spec in this category (renders as a select) or "#/..." in this spec */
+  'x-ref'?: string;
 }
 
 /** Returns the primary type regardless of whether type is a single value, array, or absent (unknown → null). */

@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "description": "アクター",
+  "required": [
+    "title",
+    "status"
+  ],
+  "additionalProperties": false,
+  "x-referenced-by": [
+    "bucs",
+    "usecases"
+  ],
+  "x-recommended": [
+    "description"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "title": "名前",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "title": "説明",
+      "description": "一文で"
+    },
+    "status": {
+      "type": "string",
+      "title": "確度",
+      "description": "人が確かめたら「確定」にする",
+      "enum": [
+        "仮",
+        "確定"
+      ]
+    },
+    "group": {
+      "type": "string",
+      "title": "アクター群",
+      "description": "似た役割をまとめる名前。例：営業部"
+    }
+  }
+}

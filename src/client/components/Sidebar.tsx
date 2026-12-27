@@ -69,9 +69,9 @@ function buildTree(specs: SpecMeta[]): TreeNode {
   return root;
 }
 
-/** Schema-violation badge shown on spec rows */
+/** Validation badge shown on spec rows */
 function IssueBadge({ issues }: { issues: ValidationIssue[] }) {
-  const title = `${issues.length} schema violation${issues.length !== 1 ? 's' : ''}\n${issues
+  const title = `${issues.length} issue${issues.length !== 1 ? 's' : ''}\n${issues
     .map((i) => `${i.path}: ${i.message}`)
     .join('\n')}`;
   return (
@@ -163,11 +163,11 @@ function CategoryNode({
   onSettings: (category: string) => void;
   issuesBySpecId: Record<string, ValidationIssue[]>;
 }) {
-  const { categoryColor, categoryIcon, categoryName } = useCategoryStyles();
+  const { categoryColor, categoryIcon, categoryName, compareCategories } = useCategoryStyles();
   const displayName = categoryName(node.path) ?? node.name;
   const sortedChildren = useMemo(
-    () => [...node.children.values()].sort((a, b) => a.name.localeCompare(b.name)),
-    [node],
+    () => [...node.children.values()].sort((a, b) => compareCategories(a.path, b.path)),
+    [node, compareCategories],
   );
   const sortedSpecs = useMemo(
     () => [...node.specs].sort((a, b) => a.title.localeCompare(b.title)),
@@ -300,6 +300,7 @@ export function Sidebar() {
   const { specs } = useSpecs();
   const { issuesBySpecId } = useValidation();
   const { openPalette } = useSearchPalette();
+  const { compareCategories } = useCategoryStyles();
   const navigate = useNavigate();
   const [showCategory, setShowCategory] = useState(false);
   const [specDialogCategory, setSpecDialogCategory] = useState<string | null>(null);
@@ -309,8 +310,8 @@ export function Sidebar() {
 
   const tree = useMemo(() => buildTree(specs), [specs]);
   const topLevel = useMemo(
-    () => [...tree.children.values()].sort((a, b) => a.name.localeCompare(b.name)),
-    [tree],
+    () => [...tree.children.values()].sort((a, b) => compareCategories(a.path, b.path)),
+    [tree, compareCategories],
   );
 
   return (

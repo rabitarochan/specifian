@@ -144,8 +144,8 @@ UI is in English. Clean, modern color scheme (light theme, single accent color),
 ## CLI
 
 ```
-specifian [serve] [--dir <specsDir>=./.specs] [--port <port>=4400] [--open]
-specifian init [--dir ./.specs]          # copies bundled examples/.specs to create a scaffold
+specifian [serve] [--dir <specsDir>=./.specs] [--port <port>=4400] [--host <host>=127.0.0.1] [--open]
+specifian init [--dir ./.specs] [--template <name>] [--no-samples]   # see v8
 specifian generate <generator> [--dir ./.specs] [--spec <id>] [--out <dir>=.]
 ```
 
@@ -451,3 +451,32 @@ that 404s is the browser's automatic `favicon.ico` (the app ships none).
 - Drawing integration in the graph page
 - ~~AGENTS.md generation (`specifian init`)~~ — implemented as `specifian agents` (see v6 Feature Design above)
 - ~~Static site export (`specifian build`)~~ — implemented as `specifian export` (see v7 Feature Design above)
+
+## v8 Feature Design: Schema References & the RDRA Template
+
+### Concept
+
+Requirements methods such as RDRA are made of typed relations between elements. Those relations are
+data, so they belong in front-matter, where schemas, forms and generated diagrams can use them.
+The core stays method-agnostic: it only learns that a field *is a reference*. Everything specific to
+RDRA lives in `templates/rdra/`.
+
+### Schema keywords
+
+`x-ref`, `x-referenced-by` and `x-recommended` (see [Concepts](./concepts.md#references-in-front-matter)).
+
+- `src/shared/schemaRefs.ts` — finds the reference values in front-matter for a schema. No fs access.
+- `store.ts` — `SpecMeta.links` = wiki links in the body, then `x-ref` targets. Graph and back-references need no other change.
+- `validate.ts` — `ValidationIssue` has `severity` and `rule`. Files that cannot be parsed are reported instead of silently skipped.
+- `specOps.ts` — rename replaces only the referencing values in the YAML text, so comments and formatting survive.
+- `ScalarControl.tsx` — an `x-ref` field renders as a select of the category's specs.
+
+### Templates
+
+- `init --template <name>` copies `templates/<name>/base`, then `templates/<name>/samples` unless `--no-samples`.
+- `default` is `examples/.specs`.
+
+### User components
+
+`_components/*.tsx` may import `useSpecs`, `useValidation`, `SpecLink` and `MermaidDiagram` from `specifian`.
+The RDRA diagrams (`templates/rdra/base/_components/Rdra.tsx`) are built on these alone.

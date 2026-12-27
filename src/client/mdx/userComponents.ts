@@ -5,7 +5,8 @@
  * - Transforms each file from TSX/JSX → CJS using sucrase
  *   (split from the main bundle via dynamic import; classic runtime, React.createElement)
  * - Executes via new Function('require','module','exports', code)
- * - require shim resolves 'react' only; any other import throws a clear error
+ * - require shim resolves 'react' and 'specifian' (see specifianModule); any other import
+ *   throws a clear error
  * - Collects exports: named exports that are functions starting with an uppercase letter,
  *   plus default export (keyed by the filename in PascalCase)
  * - Failure in one file does not affect others (errors are aggregated)
@@ -15,6 +16,10 @@ import * as React from 'react';
 import type { ComponentType } from 'react';
 import type { UserComponentFile } from '@shared/types';
 import { STATIC, dataUrl } from '../env';
+import { SpecLink } from '../components/mdx/SpecLink';
+import { MermaidDiagram } from '../components/mdx/MermaidDiagram';
+import { useSpecs } from '../components/SpecsProvider';
+import { useValidation } from '../components/ValidationProvider';
 
 export interface UserComponentsResult {
   components: Record<string, ComponentType<unknown>>;
@@ -29,9 +34,13 @@ export interface UserComponentsResult {
  */
 const reactModule: Record<string, unknown> = { ...(React as object), default: React };
 
+/** What `import { ... } from 'specifian'` provides to user-defined components. */
+const specifianModule = { SpecLink, MermaidDiagram, useSpecs, useValidation };
+
 function requireShim(id: string): unknown {
   if (id === 'react') return reactModule;
-  throw new Error(`_components may only import 'react': ${id}`);
+  if (id === 'specifian') return specifianModule;
+  throw new Error(`_components may only import 'react' or 'specifian': ${id}`);
 }
 
 /** "StatusBadge.tsx" → "StatusBadge". Also PascalCases hyphen/underscore-delimited names. */

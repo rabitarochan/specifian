@@ -1,0 +1,32 @@
+---
+title: 注文の問い合わせに答える
+description: 注文の状況を調べて、顧客に伝える（見本）
+business: customer-support
+value: 顧客が、注文の状況をその場で知る
+activities:
+  - name: 問い合わせを受ける
+    actors: [operator]
+  - name: 注文を調べる
+    actors: [operator]
+    usecases: [search-orders]
+    next:
+      - { to: 状況を伝える, when: その場で分かった }
+      - { to: 連絡先を確かめる, when: 折り返しが要る }
+  - name: 連絡先を確かめる
+    actors: [operator]
+    usecases: [search-customers]
+  - name: 状況を伝える
+    actors: [operator]
+    next: []
+status: 仮
+---
+
+# {title}
+
+<Lead data={data} />
+
+<BucFlow data={data} />
+
+## きっかけと終わり
+
+顧客から問い合わせが来たら始まり、状況を伝えたら終わる。

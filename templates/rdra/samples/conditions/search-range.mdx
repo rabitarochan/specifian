@@ -1,0 +1,24 @@
+---
+title: 検索の範囲
+description: 名前と日付で絞るときの決まり（見本）
+context: 受注
+status: 仮
+---
+
+# {title}
+
+<Lead data={data} />
+
+<Facts data={data} />
+
+## 決まり
+
+| 条件 | 扱い |
+| --- | --- |
+| 名前 | 一部が合えば出す |
+| 日付の範囲 | 両端の日を含む |
+| 空の条件 | 絞らない |
+
+## 従うユースケース
+
+<Backlinks id={`${category}:${slug}`} />

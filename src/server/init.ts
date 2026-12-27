@@ -34,28 +34,50 @@ async function dirExists(dir: string): Promise<boolean> {
   }
 }
 
-export async function initSpecs(targetDir: string): Promise<void> {
-  if (await dirExists(targetDir)) {
-    const empty = await isDirEmpty(targetDir);
-    if (!empty) {
-      throw new Error(
-        `"${targetDir}" already exists and is not empty.\nSpecify a different directory or remove it manually.`,
-      );
-    }
+export interface InitOptions {
+  /** Template name (default: "default", the bundled example specs) */
+  template?: string;
+  /** Include the template's sample specs (default: true) */
+  samples?: boolean;
+}
+
+/** Package root — two levels above both dist/cli/ and src/server/. */
+const packageRoot = fileURLToPath(new URL('../../', import.meta.url));
+
+/** Names accepted by `init --template`. */
+export async function listTemplates(): Promise<string[]> {
+  const entries = await fs.readdir(path.join(packageRoot, 'templates'), { withFileTypes: true });
+  return ['default', ...entries.filter((e) => e.isDirectory()).map((e) => e.name).sort()];
+}
+
+/**
+ * Create a specs directory from a template.
+ * - "default" copies examples/.specs, which has no separate samples
+ * - others copy templates/<name>/base, then templates/<name>/samples on top
+ */
+export async function initSpecs(targetDir: string, options: InitOptions = {}): Promise<void> {
+  const template = options.template ?? 'default';
+  const samples = options.samples ?? true;
+
+  const templates = await listTemplates();
+  if (!templates.includes(template)) {
+    throw new Error(`Unknown template "${template}". Available: ${templates.join(', ')}`);
+  }
+  if (template === 'default' && !samples) {
+    throw new Error('--no-samples needs a template other than "default", which is all samples.');
   }
 
-  // Resolve examples/.specs relative to this compiled module
-  // dist/cli/index.js -> ../../examples/.specs
-  const examplesDir = fileURLToPath(new URL('../../examples/.specs', import.meta.url));
-
-  try {
-    await fs.access(examplesDir);
-  } catch {
+  if ((await dirExists(targetDir)) && !(await isDirEmpty(targetDir))) {
     throw new Error(
-      `Examples directory not found: ${examplesDir}\n` +
-        `Please make sure the package has been built.`,
+      `"${targetDir}" already exists and is not empty.\nSpecify a different directory or remove it manually.`,
     );
   }
 
-  await copyDir(examplesDir, targetDir);
+  if (template === 'default') {
+    await copyDir(path.join(packageRoot, 'examples', '.specs'), targetDir);
+    return;
+  }
+  const templateDir = path.join(packageRoot, 'templates', template);
+  await copyDir(path.join(templateDir, 'base'), targetDir);
+  if (samples) await copyDir(path.join(templateDir, 'samples'), targetDir);
 }

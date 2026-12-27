@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { Router, type Request, type Response } from 'express';
-import { loadCategorySchema } from '../validate.js';
+import { loadCategorySchema } from '../schema.js';
 import type { CategorySchemaResponse } from '../../shared/types.js';
 
 /**

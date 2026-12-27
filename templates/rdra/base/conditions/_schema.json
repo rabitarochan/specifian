@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "description": "条件",
+  "required": [
+    "title",
+    "status"
+  ],
+  "additionalProperties": false,
+  "x-referenced-by": [
+    "usecases"
+  ],
+  "x-recommended": [
+    "description"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "title": "名前",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "title": "説明",
+      "description": "一文で"
+    },
+    "status": {
+      "type": "string",
+      "title": "確度",
+      "description": "人が確かめたら「確定」にする",
+      "enum": [
+        "仮",
+        "確定"
+      ]
+    },
+    "context": {
+      "type": "string",
+      "title": "コンテキスト",
+      "description": "関連する情報、状態、条件、バリエーションをまとめる名前"
+    },
+    "variations": {
+      "type": "array",
+      "title": "使うバリエーション",
+      "items": {
+        "type": "string",
+        "title": "バリエーション",
+        "x-ref": "variations"
+      }
+    },
+    "states": {
+      "type": "array",
+      "title": "使う状態モデル",
+      "items": {
+        "type": "string",
+        "title": "状態モデル",
+        "x-ref": "states"
+      }
+    }
+  }
+}

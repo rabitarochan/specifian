@@ -22,6 +22,8 @@ import { startWatcher } from './watcher.js';
 export interface ServerOptions {
   specsDir: string;
   port: number;
+  /** Address to listen on. Default: 127.0.0.1 (this machine only — the API has no authentication) */
+  host?: string;
 }
 
 export interface SpecifianServer {
@@ -98,7 +100,7 @@ export function startServer(options: ServerOptions): Promise<SpecifianServer> {
       reject(err);
       return;
     }
-    srv.server.listen(options.port, () => {
+    srv.server.listen(options.port, options.host ?? '127.0.0.1', () => {
       resolve(srv);
     });
     srv.server.on('error', reject);

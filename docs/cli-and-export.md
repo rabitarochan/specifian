@@ -4,10 +4,10 @@
 
 | Command | Description |
 |---|---|
-| `specifian serve [--dir ./.specs] [--port 4400] [--open]` | Start the development server. `--open` automatically opens a browser. |
-| `specifian init [--dir ./.specs]` | Initialize `.specs/` from a template. |
+| `specifian serve [--dir ./.specs] [--port 4400] [--host 127.0.0.1] [--open]` | Start the development server. `--open` automatically opens a browser. It listens on this machine only; the API can edit files and has no authentication, so pass `--host 0.0.0.0` only where that is safe (e.g. inside a container). |
+| `specifian init [--dir ./.specs] [--template <name>] [--no-samples]` | Initialize `.specs/` from a template: `default` (example specs) or `rdra` (see [RDRA Template](./rdra.md)). `--no-samples` leaves out the sample specs of `rdra`. |
 | `specifian generate <generator> [--dir ./.specs] [--spec <id>] [--out .]` | Generate code from a scaffdog template. |
-| `specifian validate [--dir ./.specs]` | Validate front-matter against `_schema.json`. Exits with code 1 on violations. |
+| `specifian validate [--dir ./.specs] [--strict]` | Check every spec. Exits with code 1 on errors, and with `--strict` on warnings too. See [Validation](#validation). |
 | `specifian export [--dir ./.specs] [--out dist-static]` | Export a read-only static site (no server needed). See [Static Site Export](#static-site-export). |
 | `specifian mcp [--dir ./.specs]` | Start an MCP server (stdio) so AI agents can read and write specs. See [MCP Server](./mcp.md). |
 | `specifian agents [--out ./AGENTS.md]` | Generate an `AGENTS.md` that teaches AI agents (Claude Code) how to use Specifian: register the MCP server, then at runtime discover categories via `list_guides` and read guides via `get_guide` before authoring. |
@@ -21,7 +21,7 @@ specifian serve --dir ./.specs --port 4400
 # Generate code from a code-generation template
 specifian generate typescript-interface --out ./src/generated
 
-# Validate front-matter against schemas for CI (exits with code 1 on violations)
+# Check all specs in CI (exits with code 1 on errors)
 specifian validate --dir ./.specs
 
 # Export a read-only static site (host on GitHub Pages, etc.)
@@ -32,6 +32,20 @@ specifian agents --out ./AGENTS.md
 ```
 
 The generated `AGENTS.md` is a **static** how-to: it explains how to register the MCP server and instructs agents to call `list_guides` / `get_guide` at runtime to discover categories and read conventions. Because category discovery happens at runtime via MCP, you do **not** need to regenerate `AGENTS.md` when you add new categories.
+
+## Validation
+
+`specifian validate` reports:
+
+| Severity | What |
+|---|---|
+| Error | A file whose YAML or MDX cannot be parsed |
+| Error | Front-matter that violates the category's `_schema.json` |
+| Error | A wiki link, or a [front-matter reference](./concepts.md#references-in-front-matter), whose target does not exist |
+| Warning | A spec that nothing in the expected categories refers to (`x-referenced-by`) |
+| Warning | A recommended property that is empty (`x-recommended`) |
+
+The same results appear in the Web UI, in `GET /api/validation`, and in the MCP `validate` tool.
 
 ## Static Site Export
 

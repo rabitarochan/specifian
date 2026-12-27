@@ -1,0 +1,23 @@
+---
+title: 顧客を検索する
+description: 名前か登録日から顧客を探し、連絡先を確かめる（見本）
+requirements: [find-customer]
+screens:
+  - { name: 顧客検索, actor: operator }
+information:
+  - { ref: customer, access: [参照] }
+conditions: [search-range]
+status: 仮
+---
+
+# {title}
+
+<Lead data={data} />
+
+<UsecaseDiagram title={title} data={data} />
+
+<UsecaseTransitions id={slug} />
+
+## 使われるところ
+
+<Backlinks id={`${category}:${slug}`} />
